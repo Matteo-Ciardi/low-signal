@@ -17,6 +17,7 @@ import AuthLayout from './layouts/AuthLayout'
 import Product from './pages/Product'
 import Dashboard from './pages/Dashboard'
 import Checkout from './pages/Checkout'
+import OrderConfirmation from './pages/OrderConfirmation'
 import ProtectedRoute from './components/ProtectedRoute'
 
 export default function App() {
@@ -38,9 +39,10 @@ export default function App() {
                   <Route path="/lookbook" element={<Lookbook />} />
                   <Route path="/about" element={<About />} />
                   <Route path="/product/:slug" element={<Product />} />
-                  <Route path="/checkout" element={<Checkout />} />
                   <Route element={<ProtectedRoute />}>
                     <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/checkout" element={<Checkout />} />
+                    <Route path="/checkout/confirmation" element={<OrderConfirmation />} />
                   </Route>
                 </Route>
               </Routes>

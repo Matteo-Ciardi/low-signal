@@ -19,7 +19,9 @@ export default function Login() {
     formState: { errors, isSubmitting },
   } = useForm()
 
-  const to = '/dashboard'
+  // Ritorna alla pagina protetta da cui l'utente è arrivato (es. /checkout)
+  const from = location.state?.from
+  const to = from ? `${from.pathname}${from.search || ''}` : '/dashboard'
 
   const onSubmit = async (data) => {
     try {
