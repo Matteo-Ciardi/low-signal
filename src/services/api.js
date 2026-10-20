@@ -43,6 +43,8 @@ api.interceptors.request.use((config) => {
   if (xsrfToken) {
     config.headers['X-XSRF-TOKEN'] = xsrfToken
   }
+  // Serve all'interceptor delle risposte per capire se il token era presente
+  config.xsrfAttached = Boolean(xsrfToken)
   return config
 })
 
@@ -50,6 +52,24 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
+
+    // Il backend genera il cookie XSRF solo quando qualcuno usa davvero il
+    // token: una richiesta autenticata lo cancella, quindi la prima
+    // POST protetta (es. /orders) finisce in 403 e al contempo imposta il
+    // cookie. Riproviamo una sola volta con il token appena ricevuto.
+    if (
+      error.response?.status === 403 &&
+      originalRequest &&
+      !originalRequest.xsrfAttached &&
+      !originalRequest.xsrfRetried
+    ) {
+      originalRequest.xsrfRetried = true
+      const freshToken = getXsrfToken()
+      if (freshToken) {
+        originalRequest.headers['X-XSRF-TOKEN'] = freshToken
+      }
+      return api(originalRequest)
+    }
 
     if (error.response?.status !== 401 || originalRequest._retry) {
       return Promise.reject(error)
