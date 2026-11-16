@@ -1,33 +1,45 @@
 import { useState, useEffect, useCallback } from 'react'
 import api from '@/services/api'
+import { expectArray, getApiErrorMessage } from '@/services/errors'
 
+/**
+ * Lista delle collezioni (stesso pattern di useProducts: effetto con flag
+ * `cancelled`, nessun setState sincrono dentro l'effetto).
+ */
 export function useCollections() {
   const [collections, setCollections] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-
-  const fetchCollections = useCallback(async () => {
-    try {
-      setLoading(true)
-      setError(null)
-      const response = await api.get('/collections')
-      const filtered = response.data.filter(
-        (col) => col.name !== 'pippo / SUMMER 27'
-      )
-      setCollections(filtered)
-    } catch (err) {
-      console.error('Errore durante il caricamento delle collezioni:', err)
-      setError(
-        err.response?.data?.message || err.message || 'Errore di connessione'
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
-    fetchCollections()
-  }, [fetchCollections])
+    let cancelled = false
 
-  return { collections, loading, error, refetch: fetchCollections }
+    ;(async () => {
+      try {
+        const response = await api.get('/collections')
+        if (cancelled) return
+        setCollections(expectArray(response.data))
+        setError(null)
+      } catch (err) {
+        if (cancelled) return
+        console.error('Errore durante il caricamento delle collezioni:', err)
+        setError(getApiErrorMessage(err, 'Impossibile caricare le collezioni.'))
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [reload])
+
+  const refetch = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    setReload((value) => value + 1)
+  }, [])
+
+  return { collections, loading, error, refetch }
 }

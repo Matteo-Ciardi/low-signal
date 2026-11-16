@@ -7,15 +7,17 @@ export default function Dashboard() {
   const { showAlert } = useAlert()
   const navigate = useNavigate()
 
+  // logout non lancia mai eccezioni (azzera comunque lo stato locale):
+  // qui ci si occupa solo di avvisare se il server non ha confermato.
   const handleLogout = async () => {
-    try {
-      await logout()
-      navigate('/')
-    } catch (error) {
-      console.error('Errore durante il logout:', error)
-      showAlert(error.message || 'Errore durante il logout. Riprova.')
+    const serverConfirmed = await logout()
+    if (!serverConfirmed) {
+      showAlert('Disconnesso localmente: il server non ha risposto.')
     }
+    navigate('/')
   }
+
+  const displayName = [user?.name, user?.surname].filter(Boolean).join(' ')
 
   return (
     <>
@@ -29,14 +31,15 @@ export default function Dashboard() {
         </p>
 
         <div className="text-muted small mt-4">
-          Benvenuto,
-          <p>
-            {user.name} {user.surname}
+          <p className="font-body text-foreground text-base font-bold">
+            {displayName ? `Benvenuto, ${displayName}` : 'Benvenuto'}
           </p>
-          <p>{user.email}</p>
+          <p>{user?.email}</p>
         </div>
 
-        <button onClick={handleLogout}>LOGOUT</button>
+        <button type="button" className="btn-secondary mt-6" onClick={handleLogout}>
+          LOGOUT
+        </button>
       </section>
     </>
   )
