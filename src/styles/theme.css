@@ -187,7 +187,6 @@
   textarea,
   select {
     font: inherit;
-    outline: none;
   }
 
   a {
@@ -195,13 +194,28 @@
     text-decoration: none;
   }
 
-  input:focus,
-  textarea:focus,
-  select:focus,
-  button:focus,
-  a:focus {
-    outline: none !important; /* Rimuove l'outline nativo del browser */
-    box-shadow: none !important; /* Rimuove l'effetto ring del plugin forms */
+  /* Con il puntatore non serve l'anello... */
+  input:focus:not(:focus-visible),
+  textarea:focus:not(:focus-visible),
+  select:focus:not(:focus-visible),
+  button:focus:not(:focus-visible),
+  a:focus:not(:focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* ...con la tastatura sì: la regola qui sopra (`button:focus,
+     a:focus` con !important) toglieva ogni indicatore visibile e la
+     navigazione da tastiera era impossibile da seguire. */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-primary) !important;
+    outline-offset: 2px !important;
+    box-shadow: none !important;
   }
 
   ul,
@@ -513,5 +527,22 @@
 
   .editorial-stack-lg > * + * {
     margin-top: var(--space-16);
+  }
+}
+
+/* =========================================================
+   ACCESSIBILITÀ — MOTION
+   ========================================================= */
+
+/* Chi ha richiesto di ridurre i movimenti non deve sopportare marquee,
+   pulsazioni o transizioni lunghe: tutto viene accorciato a una frazione. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

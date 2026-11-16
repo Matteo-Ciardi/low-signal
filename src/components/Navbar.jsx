@@ -6,10 +6,30 @@ import { navigation } from '@/data/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { useCart } from '@/context/CartContext'
 
+/**
+ * Pulsante icona: il tocco è piccolo (24px), quindi l'area cliccabile viene
+ * allargata e soprattutto l'icona diventa un vero `<button>` con nome
+ * accessibile (prima era un `<svg>` con onClick, invisibile da tastiera e
+ * per i lettori di schermo).
+ */
+function IconButton({ label, onClick, children, ...buttonProps }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      {...buttonProps}
+      className="-m-2 flex h-11 w-11 items-center justify-center transition-colors hover:text-primary"
+    >
+      {children}
+    </button>
+  )
+}
+
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
   const { user } = useAuth()
-  const { openCart } = useCart()
+  const { openCart, count } = useCart()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -26,6 +46,25 @@ export default function Navbar() {
     }
   }
 
+  const cartLabel =
+    count > 0
+      ? `Apri il carrello, ${count} ${count === 1 ? 'articolo' : 'articoli'}`
+      : 'Apri il carrello, carrello vuoto'
+
+  const cartIcon = (
+    <span className="relative">
+      <ShoppingBag size={22} strokeWidth={1.5} aria-hidden="true" />
+      {count > 0 ? (
+        <span
+          aria-hidden="true"
+          className="bg-primary text-background absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-mono text-[9px] leading-none font-bold"
+        >
+          {count > 9 ? '9+' : count}
+        </span>
+      ) : null}
+    </span>
+  )
+
   return (
     <>
       <nav className="bg-background relative">
@@ -33,17 +72,18 @@ export default function Navbar() {
         <div className="container-editorial grid h-13 grid-cols-3 items-center py-1 lg:hidden">
           {/* Colonna Sinistra */}
           <div className="flex justify-start">
-            {isOpen ? (
-              <X
-                className="cursor-pointer"
-                onClick={() => setIsOpen(!isOpen)}
-              />
-            ) : (
-              <Menu
-                className="cursor-pointer"
-                onClick={() => setIsOpen(!isOpen)}
-              />
-            )}
+            <IconButton
+              label={isOpen ? 'Chiudi menu' : 'Apri menu'}
+              aria-expanded={isOpen}
+              aria-controls="mobile-menu"
+              onClick={() => setIsOpen(!isOpen)}
+            >
+              {isOpen ? (
+                <X size={22} strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <Menu size={22} strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </IconButton>
           </div>
 
           {/* Colonna Centrale (Matematicamente perfetta al centro) */}
@@ -57,15 +97,25 @@ export default function Navbar() {
           </div>
 
           {/* Colonna Destra */}
-          <div className="flex justify-end gap-4">
-            <User className="cursor-pointer" onClick={handleProfileClick} />
-            <ShoppingBag className="cursor-pointer" onClick={openCart} />
+          <div className="flex justify-end gap-2">
+            <IconButton
+              label={user ? 'Vai alla tua area personale' : 'Accedi al profilo'}
+              onClick={handleProfileClick}
+            >
+              <User size={22} strokeWidth={1.5} aria-hidden="true" />
+            </IconButton>
+            <IconButton label={cartLabel} onClick={openCart}>
+              {cartIcon}
+            </IconButton>
           </div>
         </div>
 
         {/* MOBILE MENU DROPDOWN */}
         {isOpen && (
-          <div className="mobile-menu-border bg-background">
+          <div
+            id="mobile-menu"
+            className="mobile-menu-border bg-background"
+          >
             <div className="container-editorial flex flex-col gap-3 py-4">
               {navigation.map((link) => (
                 <NavLink
@@ -107,9 +157,16 @@ export default function Navbar() {
           </div>
 
           {/* Colonna Destra */}
-          <div className="flex justify-end gap-4">
-            <User className="cursor-pointer" onClick={handleProfileClick} />
-            <ShoppingBag className="cursor-pointer" onClick={openCart} />
+          <div className="flex justify-end gap-2">
+            <IconButton
+              label={user ? 'Vai alla tua area personale' : 'Accedi al profilo'}
+              onClick={handleProfileClick}
+            >
+              <User size={22} strokeWidth={1.5} aria-hidden="true" />
+            </IconButton>
+            <IconButton label={cartLabel} onClick={openCart}>
+              {cartIcon}
+            </IconButton>
           </div>
         </div>
       </nav>

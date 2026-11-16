@@ -1,19 +1,49 @@
-import { useEffect, useState, useRef } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useModal } from '@/hooks/useModal'
 import { useCart } from '@/context/CartContext'
 import QuickAddContent from './QuickAddContent'
 
+/** Stato della viewport osservato senza effetti di sincronizzazione. */
+function subscribeViewport(callback) {
+  const mediaQuery = window.matchMedia('(min-width: 1024px)')
+  mediaQuery.addEventListener('change', callback)
+  return () => mediaQuery.removeEventListener('change', callback)
+}
+
+const getViewportSnapshot = () => window.matchMedia('(min-width: 1024px)').matches
+const getServerSnapshot = () => false
+
 export default function QuickAddModal({ isOpen, product, onClose }) {
-  const [isDesktop, setIsDesktop] = useState(false)
-  const [selectedSize, setSelectedSize] = useState(null)
+  const isDesktop = useSyncExternalStore(subscribeViewport, getViewportSnapshot, getServerSnapshot)
+
+  /**
+   * La scelta dell'utente è legata al prodotto per cui è stata fatta:
+   * se la modale viene riaperta su un altro articolo, la selezione vecchia
+   * viene ignorata (prima serviva un effetto di reset che il lint segnalava).
+   */
+  const [selection, setSelection] = useState(null)
   const [dragY, setDragY] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
 
   const { addItem, openCart } = useCart()
 
   const startYRef = useRef(0)
-  const isDraggingRef = useRef(false)
+
+  const handleSelectSize = (size) => {
+    setSelection({ productId: product?.id ?? null, size })
+  }
+
+  // Auto-selezione mobile: solo una taglia REALMENTE disponibile, altrimenti
+  // l'utente potrebbe aggiungere al carrello un articolo in esaurimento.
+  const autoSize =
+    !isDesktop && product
+      ? (product.variants?.find((variant) => (variant.stockQuantity ?? 0) > 0)?.size ?? null)
+      : null
+
+  const selectedSize =
+    selection && selection.productId === product?.id ? selection.size : autoSize
 
   // Aggiunge il prodotto al carrello, chiude la modale e apre la sidebar
   const handleAddToCart = ({ product: item, size }) => {
@@ -22,40 +52,17 @@ export default function QuickAddModal({ isOpen, product, onClose }) {
     openCart()
   }
 
-  // Media query detection
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(min-width: 1024px)')
-    setIsDesktop(mediaQuery.matches)
-
-    const handler = (e) => setIsDesktop(e.matches)
-    mediaQuery.addEventListener('change', handler)
-    return () => mediaQuery.removeEventListener('change', handler)
-  }, [])
-
   // Scroll lock + Escape key
   useModal(isOpen, onClose)
-
-  // Auto-select first size on sheet open (mobile only)
-  useEffect(() => {
-    if (!isOpen || isDesktop || !product) return
-    const firstVariant = product.variants?.[0]
-    const initialSize = firstVariant?.size ?? ''
-    setSelectedSize(initialSize)
-  }, [isOpen, isDesktop, product])
-
-  // Reset size on close
-  useEffect(() => {
-    if (!isOpen) setSelectedSize(null)
-  }, [isOpen])
 
   // Drag-to-dismiss handlers (sheet only)
   const handleTouchStart = (e) => {
     startYRef.current = e.touches[0].clientY
-    isDraggingRef.current = true
+    setIsDragging(true)
   }
 
   const handleTouchMove = (e) => {
-    if (!isDraggingRef.current) return
+    if (!isDragging) return
 
     const currentY = e.touches[0].clientY
     const deltaY = currentY - startYRef.current
@@ -69,7 +76,7 @@ export default function QuickAddModal({ isOpen, product, onClose }) {
   }
 
   const handleTouchEnd = () => {
-    isDraggingRef.current = false
+    setIsDragging(false)
 
     if (dragY > 200) {
       onClose()
@@ -88,14 +95,20 @@ export default function QuickAddModal({ isOpen, product, onClose }) {
       <div className="fixed inset-0 z-1200 flex items-center justify-center">
         <button
           type="button"
+          aria-label="Chiudi anteprima rapida"
           className="absolute inset-0 bg-black/60 backdrop-blur-sm"
           onClick={onClose}
         />
-        <div className="bg-card border-border relative z-10 w-full max-w-2xl rounded-2xl border p-8 shadow-2xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-add-title"
+          className="bg-card border-border relative z-10 w-full max-w-2xl rounded-2xl border p-8 shadow-2xl"
+        >
           <QuickAddContent
             product={product}
             selectedSize={selectedSize}
-            setSelectedSize={setSelectedSize}
+            setSelectedSize={handleSelectSize}
             onClose={onClose}
             onAddToCart={handleAddToCart}
           />
@@ -110,6 +123,7 @@ export default function QuickAddModal({ isOpen, product, onClose }) {
     <div className="fixed inset-0 z-1200">
       <button
         type="button"
+        aria-label="Chiudi anteprima rapida"
         className="absolute inset-0 bg-black/60 backdrop-blur"
         onClick={onClose}
       />
@@ -122,7 +136,7 @@ export default function QuickAddModal({ isOpen, product, onClose }) {
         onClick={(event) => event.stopPropagation()}
         style={{
           transform: `translateY(${dragY}px)`,
-          transition: isDraggingRef.current ? 'none' : 'transform 220ms ease',
+          transition: isDragging ? 'none' : 'transform 220ms ease',
         }}
       >
         <div
@@ -137,7 +151,7 @@ export default function QuickAddModal({ isOpen, product, onClose }) {
         <QuickAddContent
           product={product}
           selectedSize={selectedSize}
-          setSelectedSize={setSelectedSize}
+          setSelectedSize={handleSelectSize}
           onClose={onClose}
           onAddToCart={handleAddToCart}
           headerProps={{
