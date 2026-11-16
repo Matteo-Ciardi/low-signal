@@ -87,9 +87,10 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Nascondi password' : 'Mostra password'}
                 className="text-mono text-muted-foreground hover:text-primary absolute top-1/2 right-3 -translate-y-1/2 py-2 text-xs transition-colors duration-150"
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
               </button>
             </div>
             {errors.password && (
@@ -109,7 +110,13 @@ export default function Login() {
           <div>
             <p className="text-center text-sm">
               Don't have an account?{' '}
-              <NavLink to="/signup" className="text-primary text-sm">
+              <NavLink
+                to="/signup"
+                // Propaga la destinazione richiesta dal guard (es. /checkout)
+                // così dopo la registrazione si torna dove si era rimasti.
+                state={location.state}
+                className="text-primary text-sm"
+              >
                 Sign up
               </NavLink>
             </p>
