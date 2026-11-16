@@ -8,8 +8,20 @@ import {
 } from 'react'
 
 const STORAGE_KEY = 'low-signal-cart'
+/** Versione dello schema salvato: quando cambia, i vecchi dati vengono scartati. */
+const STORAGE_VERSION = 1
 
 const CartContext = createContext(null)
+
+function isValidItem(item) {
+  if (!item || typeof item !== 'object') return false
+  if (typeof item.key !== 'string' || !item.key) return false
+  if (typeof item.slug !== 'string' || !item.slug) return false
+  if (typeof item.size !== 'string' || !item.size) return false
+  if (!Number.isFinite(item.price) || item.price < 0) return false
+  if (!Number.isInteger(item.quantity) || item.quantity < 1) return false
+  return true
+}
 
 function readStoredCart() {
   try {
@@ -17,11 +29,14 @@ function readStoredCart() {
     if (!raw) return []
 
     const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
+    // Forma nuova: { version, items }. Forma vecchia: array. Un file
+    // corrotto o di uno schema precedente viene buttato via invece di
+    // produrre totali "€ NaN" o righe senza slug.
+    const list = Array.isArray(parsed) ? parsed : parsed?.items
+    if (!Array.isArray(list)) return []
+    if (!Array.isArray(parsed) && parsed?.version !== STORAGE_VERSION) return []
 
-    return parsed.filter(
-      (item) => item && item.key && typeof item.quantity === 'number'
-    )
+    return list.filter(isValidItem)
   } catch {
     return []
   }
@@ -43,7 +58,10 @@ export function CartProvider({ children }) {
   // Persistenza del carrello su localStorage
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ version: STORAGE_VERSION, items })
+      )
     } catch {
       // Storage pieno o non disponibile: il carrello resta in memoria
     }
@@ -56,14 +74,27 @@ export function CartProvider({ children }) {
     if (!product) return
 
     const key = `${product.id}-${size}`
+    const variant = (product.variants || []).find((entry) => entry.size === size)
+    // Disponibilità della taglia: serve a non far superare lo stock sia qui
+    // sia nel carrello (i controlli + e - vengono bloccati al massimo).
+    const stockQuantity = Number.isFinite(variant?.stockQuantity)
+      ? variant.stockQuantity
+      : undefined
 
     setItems((prev) => {
       const existing = prev.find((item) => item.key === key)
 
       if (existing) {
+        const max = Number.isFinite(existing.stockQuantity)
+          ? existing.stockQuantity
+          : Infinity
         return prev.map((item) =>
           item.key === key
-            ? { ...item, quantity: item.quantity + 1 }
+            ? {
+                ...item,
+                quantity: Math.min(item.quantity + 1, max),
+                stockQuantity: item.stockQuantity ?? stockQuantity,
+              }
             : item
         )
       }
@@ -79,6 +110,7 @@ export function CartProvider({ children }) {
           price: product.price ?? 0,
           image: getPrimaryImage(product),
           quantity: 1,
+          stockQuantity,
         },
       ]
     })
@@ -95,7 +127,11 @@ export function CartProvider({ children }) {
     }
 
     setItems((prev) =>
-      prev.map((item) => (item.key === key ? { ...item, quantity } : item))
+      prev.map((item) => {
+        if (item.key !== key) return item
+        const max = Number.isFinite(item.stockQuantity) ? item.stockQuantity : Infinity
+        return { ...item, quantity: Math.max(1, Math.min(Math.floor(quantity), max)) }
+      })
     )
   }, [])
 

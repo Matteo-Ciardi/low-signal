@@ -1,9 +1,20 @@
 import { Minus, Plus } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 
 import { useCart } from '@/context/CartContext'
+import { formatEur } from '@/services/checkout'
 
 export default function CartItem({ item }) {
   const { setQuantity, removeItem } = useCart()
+  const location = useLocation()
+
+  // Durante il checkout il carrello non è modificabile: cambiare quantità o
+  // rimuovere un articolo cambierebbe la firma dell'ordine già preparato e
+  // lo step di pagamento si ritroverebbe con un PaymentElement diverso.
+  const locked = location.pathname.startsWith('/checkout')
+
+  const atMax =
+    Number.isFinite(item.stockQuantity) && item.quantity >= item.stockQuantity
 
   const decrease = () => {
     if (item.quantity <= 1) removeItem(item.key)
@@ -32,8 +43,9 @@ export default function CartItem({ item }) {
           <button
             type="button"
             onClick={() => removeItem(item.key)}
+            disabled={locked}
             aria-label={`Rimuovi ${item.name} dal carrello`}
-            className="text-muted-foreground font-mono shrink-0 text-[10px] leading-4 tracking-[1.2px] uppercase transition-colors hover:text-primary"
+            className="text-muted-foreground font-mono shrink-0 text-[10px] leading-4 tracking-[1.2px] uppercase transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-muted-foreground"
           >
             Remove
           </button>
@@ -49,8 +61,9 @@ export default function CartItem({ item }) {
             <button
               type="button"
               onClick={decrease}
+              disabled={locked}
               aria-label={`Riduci quantità di ${item.name}`}
-              className="text-foreground flex h-6 w-6 items-center justify-center transition-colors hover:text-white"
+              className="text-foreground flex h-6 w-6 items-center justify-center transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-foreground"
             >
               <Minus size={12} strokeWidth={1.5} />
             </button>
@@ -62,8 +75,10 @@ export default function CartItem({ item }) {
             <button
               type="button"
               onClick={increase}
+              disabled={locked || atMax}
+              title={atMax ? 'Quantità massima disponibile' : undefined}
               aria-label={`Aumenta quantità di ${item.name}`}
-              className="text-foreground flex h-6 w-6 items-center justify-center transition-colors hover:text-white"
+              className="text-foreground flex h-6 w-6 items-center justify-center transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-foreground"
             >
               <Plus size={12} strokeWidth={1.5} />
             </button>
@@ -71,7 +86,7 @@ export default function CartItem({ item }) {
 
           {/* PREZZO */}
           <span className="text-foreground font-mono shrink-0 text-sm leading-5 font-bold">
-            € {(item.price * item.quantity).toFixed(2)}
+            {formatEur(item.price * item.quantity)}
           </span>
         </div>
       </div>
