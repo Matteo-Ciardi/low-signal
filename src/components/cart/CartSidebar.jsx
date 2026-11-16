@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useCart } from '@/context/CartContext'
 import { useModal } from '@/hooks/useModal'
+import { formatEur } from '@/services/checkout'
 import CartItem from './CartItem'
 
 export default function CartSidebar() {
@@ -98,7 +99,7 @@ export default function CartSidebar() {
                     Total
                   </span>
                   <span className="text-foreground font-mono text-[20px] leading-7 font-bold">
-                    € {total.toFixed(2)}
+                    {formatEur(total)}
                   </span>
                 </div>
 

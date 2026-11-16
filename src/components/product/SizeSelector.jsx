@@ -3,6 +3,7 @@ export default function SizeSelector({
   selectedSize,
   onSelectSize,
   onSizeGuide,
+  showError = false,
 }) {
   return (
     <div className="mb-4">
@@ -45,8 +46,10 @@ export default function SizeSelector({
         })}
       </div>
 
-      {!selectedSize && (
-        <p className="mt-3 text-sm text-red-500">
+      {/* Il messaggio compare solo dopo un tentativo fallito: iniziarlo in
+          rosso appena si apre la pagina sembra un errore a vuoto. */}
+      {showError && !selectedSize && (
+        <p className="mt-3 font-mono text-[11px] text-red-500" role="alert">
           Please select a size to continue.
         </p>
       )}

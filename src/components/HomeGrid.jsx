@@ -6,11 +6,16 @@ import InfiniteCarousel from './InfiniteCarousel'
 import QuickAddModal from './modal/QuickAddModal'
 
 export default function HomeGrid({ onProductsLoaded }) {
-  const { products, loading, error } = useProducts()
+  const { products, loading, error, refetch } = useProducts()
   const { isOpen, product, open, close } = useQuickAdd()
 
   const gridProducts = useMemo(
-    () => products.filter((product) => product.collectionId === 1),
+    // products è già validato dal hook, ma un array vuoto è l'unico stato
+    // sicuro da mappare: nessuna riga deve mai esplodere in render.
+    () =>
+      Array.isArray(products)
+        ? products.filter((product) => product.collectionId === 1)
+        : [],
     [products]
   )
 
@@ -38,8 +43,19 @@ export default function HomeGrid({ onProductsLoaded }) {
         <p className="mb-2 font-mono text-xs tracking-widest text-red-500">
           OFFLINE SIGNAL
         </p>
+        <p className="text-muted mb-4 text-sm">{error}</p>
+        <button type="button" className="btn-secondary" onClick={refetch}>
+          RIPROVA
+        </button>
+      </div>
+    )
+  }
+
+  if (gridProducts.length === 0) {
+    return (
+      <div className="flex h-40 items-center justify-center text-center">
         <p className="text-muted text-sm">
-          Non è stato possibile caricare i prodotti.
+          Nessun prodotto disponibile al momento.
         </p>
       </div>
     )

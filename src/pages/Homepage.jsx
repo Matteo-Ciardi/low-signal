@@ -7,6 +7,8 @@ import HomeGrid from '@/components/HomeGrid'
 import QuickAddModal from '@/components/modal/QuickAddModal'
 import { useQuickAdd } from '@/hooks/useQuickAdd'
 import { useAlert } from '@/context/AlertContext'
+import { getApiErrorMessage, expectArray } from '@/services/errors'
+import { formatEur } from '@/services/checkout'
 import api from '@/services/api'
 
 export default function Homepage() {
@@ -32,31 +34,44 @@ export default function Homepage() {
       showAlert('Iscrizione alla newsletter completata!', 'success')
     } catch (error) {
       console.error("Errore durante l'iscrizione:", error)
-      showAlert("Errore durante l'iscrizione. Riprova.")
+      showAlert(getApiErrorMessage(error, "Errore durante l'iscrizione. Riprova."))
     }
   }
 
   useEffect(() => {
+    let cancelled = false
+
     const fetchFeaturedProduct = async () => {
       try {
         const response = await api.get(`/products`)
 
-        const limitedProduct = response.data.find(
+        // Con VITE_API_URL errata il server restituisce l'HTML dell'SPA:
+        // .find() su una stringa saltava qui sotto.
+        const limitedProduct = expectArray(response.data).find(
           (prod) => prod.tag === 'LIMITED'
         )
 
-        if (limitedProduct) {
+        if (limitedProduct && !cancelled) {
           setFeaturedProduct(limitedProduct)
         }
       } catch (error) {
+        if (cancelled) return
+        // Dettagli tecnici in console, testo dedicato all'utente: identico a
+        // quello della griglia qui sotto sembrerebbe un duplicato.
         console.error('Errore nel recupero del prodotto in evidenza:', error)
+        showAlert(
+          'Non è stato possibile caricare il prodotto in evidenza. Riprova più tardi.'
+        )
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchFeaturedProduct()
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [showAlert])
 
   // CALLBACK PER AGGIORNARE IL TITOLO IN BASE AI PRODOTTI FILTRATI DALLA GRIGLIA
   const handleProductsLoaded = useCallback((products) => {
@@ -103,9 +118,17 @@ export default function Homepage() {
           <div>
             <button
               onClick={() => {
-                document
-                  .getElementById('featured')
-                  ?.scrollIntoView({ behavior: 'smooth' })
+                // #featured esiste solo se c'è un prodotto LIMITED: senza il
+                // ripiego il pulsante non faceva nulla.
+                const target =
+                  document.getElementById('featured') ??
+                  document.getElementById('products')
+                const reducedMotion = window.matchMedia(
+                  '(prefers-reduced-motion: reduce)'
+                ).matches
+                target?.scrollIntoView({
+                  behavior: reducedMotion ? 'auto' : 'smooth',
+                })
               }}
               className="btn-primary mb-4"
             >
@@ -120,7 +143,7 @@ export default function Homepage() {
       </section>
 
       {/* GRIGLIA PRODOTTI */}
-      <section className="section-spacing container-editorial">
+      <section id="products" className="section-spacing container-editorial scroll-mt-20">
         <div className="mb-16">
           <span className="text-primary font-display text-2xl tracking-wider uppercase lg:text-4xl">
             {collectionName}
@@ -181,7 +204,7 @@ export default function Homepage() {
                 <ArrowRight className="ml-2" size={16} />
               </button>
               <span className="text-mono text-foreground text-lg font-bold">
-                € {featuredProduct.price?.toFixed(2)}
+                {formatEur(featuredProduct.price)}
               </span>
             </div>
           </div>
@@ -270,7 +293,7 @@ export default function Homepage() {
               placeholder="YOUR EMAIL"
               className="input-base"
               {...register('email', {
-                required: "'email e' obbligatoria",
+                required: 'L’email è obbligatoria',
                 pattern: {
                   value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
                   message: 'Indirizzo email non valido',

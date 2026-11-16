@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import InfiniteCarousel from '@/components/InfiniteCarousel'
+import { formatEur } from '@/services/checkout'
 
 const tagClasses = {
   RESTOCKED: 'bg-muted text-foreground',
@@ -32,7 +33,7 @@ function ProductCard({ product }) {
 
   return (
     <Link
-      to={`/product/${product.slug}`}
+      to={product.slug ? `/product/${product.slug}` : '/collections'}
       className="group block"
       draggable={false}
     >
@@ -61,7 +62,7 @@ function ProductCard({ product }) {
             {product.name}
           </p>
           <span className="text-mono text-foreground shrink-0 text-lg">
-            € {product.price?.toFixed(2)}
+            {formatEur(product.price)}
           </span>
         </div>
       </div>
@@ -274,7 +275,6 @@ function MobileCarousel({ products }) {
 
 export default function RelatedProducts({
   products = [],
-  collectionName,
   collectionId,
 }) {
   const n = products.length
@@ -282,7 +282,6 @@ export default function RelatedProducts({
 
   if (n === 0) return null
 
-  const resolvedName = collectionName ?? products[0]?.collectionName
   const resolvedId = collectionId ?? products[0]?.collectionId
   const collectionLink = resolvedId
     ? `/collections?collection=${resolvedId}`

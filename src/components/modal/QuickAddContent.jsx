@@ -2,6 +2,8 @@ import { ArrowRight, Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { formatEur } from '@/services/checkout'
+
 export default function QuickAddContent({
   product,
   selectedSize,
@@ -47,20 +49,29 @@ export default function QuickAddContent({
         <button
           type="button"
           onClick={onClose}
+          aria-label="Chiudi anteprima rapida"
           className="border-border text-muted bg-background/50 inline-flex size-11 items-center justify-center rounded-full border transition-colors hover:text-white"
         >
-          <X size={18} />
+          <X size={18} aria-hidden="true" />
         </button>
       </div>
 
       <div className="mb-5 flex items-start gap-4">
         {/* IMMAGINE */}
         <div className="bg-card border-border h-50 w-40 shrink-0 overflow-hidden rounded-xl border">
-          <img
-            src={productImage}
-            alt={product.name}
-            className="h-full w-full object-cover"
-          />
+          {productImage ? (
+            <img
+              src={productImage}
+              alt={product.name}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center">
+              <span className="font-mono text-[9px] tracking-[1.2px] text-muted-foreground uppercase">
+                No image
+              </span>
+            </div>
+          )}
         </div>
 
         {/* INFO DETTAGLI */}
@@ -69,7 +80,7 @@ export default function QuickAddContent({
             {product.description || 'No description available for this item.'}
           </p>
           <p className="text-mono text-foreground mt-2 text-xl font-bold">
-            € {product.price?.toFixed(2)}
+            {formatEur(product.price)}
           </p>
         </div>
       </div>
@@ -117,7 +128,7 @@ export default function QuickAddContent({
       {/* AZIONI */}
       <div className="flex gap-3">
         <Link
-          to={`/product/${product.slug}`}
+          to={product.slug ? `/product/${product.slug}` : '/collections'}
           className="btn-secondary flex-1"
           onClick={onClose}
         >

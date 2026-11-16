@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, useNavigate, Link } from 'react-router-dom'
 import { ArrowRight, Loader2 } from 'lucide-react'
 
 import { useProduct } from '@/hooks/useProduct'
 import { useProducts } from '@/hooks/useProducts'
 import { useCart } from '@/context/CartContext'
+import { formatEur } from '@/services/checkout'
 
 import ProductImageCarousel from '@/components/product/ProductImageCarousel'
 import SizeSelector from '@/components/product/SizeSelector'
@@ -13,13 +14,27 @@ import ProductAccordion from '@/components/product/ProductAccordion'
 import RelatedProducts from '@/components/product/RelatedProducts'
 import SizeGuideModal from '@/components/modal/SizeGuideModal'
 
-export default function Product() {
+/**
+ * React Router riusa lo stesso componente quando cambia solo `:slug`:
+ * senza il `key` la taglia scelta sul prodotto precedente (e la galleria)
+ * resterebbero valide sul nuovo articolo.
+ */
+export default function ProductRoute() {
   const { slug } = useParams()
-  const { product, loading, error } = useProduct(slug)
+  return <Product key={slug} />
+}
+
+function Product() {
+  const { slug } = useParams()
+  const { product, loading, error, refetch } = useProduct(slug)
   const { products: allProducts } = useProducts()
+  const navigate = useNavigate()
 
   const [selectedSize, setSelectedSize] = useState(null)
   const [addedToCart, setAddedToCart] = useState(false)
+  // L'errore "seleziona una taglia" compare solo dopo un tentativo, non
+  // appena si apre la pagina.
+  const [showSizeError, setShowSizeError] = useState(false)
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false)
 
   const openSizeGuide = useCallback(() => setIsSizeGuideOpen(true), [])
@@ -36,12 +51,32 @@ export default function Product() {
       .slice(0, 4)
   }, [product, allProducts])
 
+  const handleSelectSize = (size) => {
+    setSelectedSize(size)
+    setShowSizeError(false)
+  }
+
   const handleAddToCart = () => {
-    if (!selectedSize || !product) return
+    if (!product) return
+    if (!selectedSize) {
+      setShowSizeError(true)
+      return
+    }
     addItem(product, selectedSize)
     openCart()
     setAddedToCart(true)
     setTimeout(() => setAddedToCart(false), 2000)
+  }
+
+  // BUY NOW: aggiunge l'articolo scelto e va dritto al checkout.
+  const handleBuyNow = () => {
+    if (!product) return
+    if (!selectedSize) {
+      setShowSizeError(true)
+      return
+    }
+    addItem(product, selectedSize)
+    navigate('/checkout')
   }
 
   if (loading) {
@@ -54,22 +89,29 @@ export default function Product() {
 
   if (error) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <p className="font-mono text-sm text-red-500">OFFLINE SIGNAL</p>
+        {/* Messaggio normalizzato dal backend/nodo, mai il testo grezzo axios */}
         <p className="text-muted text-sm">{error}</p>
-        <Link to="/" className="btn-secondary mt-4">
-          BACK TO HOME
-        </Link>
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
+          <button type="button" className="btn-primary" onClick={refetch}>
+            RIPROVA
+          </button>
+          <Link to="/" className="btn-secondary">
+            BACK TO HOME
+          </Link>
+        </div>
       </div>
     )
   }
 
   if (!product) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <p className="font-mono text-sm text-red-500">PRODUCT NOT FOUND</p>
-        <Link to="/" className="btn-secondary mt-4">
-          BACK TO HOME
+        <p className="text-muted text-sm">Questo articolo non è più disponibile.</p>
+        <Link to="/collections" className="btn-secondary mt-4">
+          BACK TO COLLECTIONS
         </Link>
       </div>
     )
@@ -103,7 +145,7 @@ export default function Product() {
           {/* PREZZO */}
           <div className="mb-6 flex items-baseline gap-3">
             <span className="text-foreground font-mono text-2xl font-bold">
-              € {product.price?.toFixed(2)}
+              {formatEur(product.price)}
             </span>
           </div>
 
@@ -119,8 +161,9 @@ export default function Product() {
             <SizeSelector
               variants={product.variants}
               selectedSize={selectedSize}
-              onSelectSize={setSelectedSize}
+              onSelectSize={handleSelectSize}
               onSizeGuide={openSizeGuide}
+              showError={showSizeError}
             />
           </div>
 
@@ -128,12 +171,11 @@ export default function Product() {
           <button
             type="button"
             className="btn-primary mt-4 w-full"
-            disabled={!selectedSize}
             onClick={handleAddToCart}
           >
             {addedToCart
               ? 'ADDED'
-              : `ADD TO CART — € ${product.price?.toFixed(2)}`}
+              : `ADD TO CART — ${formatEur(product.price)}`}
             <ArrowRight size={16} className="ml-2 hidden lg:block" />
           </button>
 
@@ -142,6 +184,7 @@ export default function Product() {
             {/* Mobile: link testuale */}
             <button
               type="button"
+              onClick={handleBuyNow}
               className="text-muted hover:text-foreground inline-flex items-center gap-2 font-mono text-xs uppercase transition-colors lg:hidden"
             >
               BUY NOW
@@ -150,6 +193,7 @@ export default function Product() {
             {/* Desktop: bottone pieno bordato */}
             <button
               type="button"
+              onClick={handleBuyNow}
               className="text-foreground border-border hidden h-12 w-full items-center justify-center gap-2 border font-mono text-xs font-bold tracking-wide uppercase transition-colors hover:bg-white/5 lg:inline-flex"
             >
               BUY NOW

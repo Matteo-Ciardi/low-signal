@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 
+import { formatEur } from '@/services/checkout'
+
 const tagClasses = {
   RESTOCKED: 'bg-muted text-foreground',
   'NEW DROP': 'bg-primary text-background',
@@ -15,18 +17,19 @@ export default function ProductCard({ product, onOpen }) {
 
   const primaryImageObj =
     product.images?.find((img) => img.isPrimary) || product.images?.[0]
-  const productImage = primaryImageObj?.imageUrl || 'Image not available'
+  // Stringa vuota invece di "Image not available": prima finiva come src di
+  // un <img> e produceva immagine rotta + errore in console.
+  const productImage = primaryImageObj?.imageUrl || ''
 
   const isMobileViewport = () => {
     if (typeof window === 'undefined') return false
     return window.matchMedia('(max-width: 1023px)').matches
   }
 
-  // Click sull'intera card: su mobile apre la modale Quick Add,
-  // su desktop naviga alla pagina del prodotto
+  // Click sull'intera card: su mobile apre la modale Quick Add (se gestita),
+  // altrimenti si va alla pagina del prodotto
   const handleActivate = () => {
-    if (isMobileViewport()) {
-      if (!isInteractive) return
+    if (isMobileViewport() && isInteractive) {
       onOpen(product)
       return
     }
@@ -42,34 +45,45 @@ export default function ProductCard({ product, onOpen }) {
   }
 
   return (
-    <div
-      onClick={handleActivate}
-      className={`product-card group ${isInteractive ? 'cursor-pointer' : ''}`}
-    >
+    <div className={`product-card group ${isInteractive ? 'cursor-pointer' : ''}`}>
       <div className="product-card-image relative">
         <span
-          className={`text-label absolute top-3 left-3 z-20 inline-flex px-3 py-2 font-bold ${
+          className={`text-label absolute top-3 left-3 z-30 inline-flex px-3 py-2 font-bold ${
             tagClasses[product.tag] ?? 'bg-card text-foreground'
           }`}
         >
           {product.tag || 'NEW DROP'}
         </span>
 
-        <img
-          src={productImage}
-          alt={product.name || 'Product Image'}
-          className="h-full w-full object-cover transition-transform duration-500 lg:group-hover:scale-105"
+        {productImage ? (
+          <img
+            src={productImage}
+            alt={product.name || 'Product Image'}
+            className="h-full w-full object-cover transition-transform duration-500 lg:group-hover:scale-105"
+          />
+        ) : (
+          <div className="bg-white/5 flex h-full w-full items-center justify-center">
+            <span className="font-mono text-[10px] tracking-[1.5px] text-muted-foreground uppercase">
+              Nessuna immagine
+            </span>
+          </div>
+        )}
+
+        {/* L'intera immagine è un bersaglio da tastiera con nome leggibile:
+            prima il clic era su un <div> non raggiungibile con Tab. */}
+        <button
+          type="button"
+          onClick={handleActivate}
+          aria-label={`Apri ${product.name}`}
+          className="absolute inset-0 z-10 h-full w-full cursor-pointer"
         />
 
-        {/* Bottone Desktop su Hover */}
+        {/* Bottone Desktop su Hover (e su focus, così è usabile senza mouse) */}
         <div
-          className="bg-primary absolute bottom-0 left-0 hidden w-full py-4 text-center lg:group-hover:block lg:hover:bg-orange-300"
+          className="bg-primary absolute bottom-0 left-0 z-20 hidden w-full py-4 text-center lg:group-hover:block lg:group-focus-within:block lg:hover:bg-orange-300"
           onClick={handleQuickAddClick}
         >
-          <button
-            type="button"
-            className="text-mono text-background font-extrabold"
-          >
+          <button type="button" className="text-mono text-background font-extrabold">
             QUICK ADD +
           </button>
         </div>
@@ -84,7 +98,7 @@ export default function ProductCard({ product, onOpen }) {
           </div>
 
           <span className="text-mono text-foreground text-lg">
-            € {product.price?.toFixed(2)}
+            {formatEur(product.price)}
           </span>
         </div>
       </div>

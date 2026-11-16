@@ -11,7 +11,7 @@ const statusClasses = {
 }
 
 export default function Collections() {
-  const { collections, loading, error } = useCollections()
+  const { collections, loading, error, refetch } = useCollections()
   const { isOpen, product, open, close } = useQuickAdd()
   const [searchParams, setSearchParams] = useSearchParams()
   const collectionParam = searchParams.get('collection')
@@ -98,11 +98,29 @@ export default function Collections() {
             <p className="mb-2 font-mono text-xs tracking-widest text-red-500">
               OFFLINE SIGNAL
             </p>
+            <p className="text-muted mb-4 text-sm">{error}</p>
+            <button type="button" className="btn-secondary" onClick={refetch}>
+              RIPROVA
+            </button>
+          </div>
+        )}
+        {!loading && !error && !selectedCollection && (
+          <div className="col-span-full flex h-40 items-center justify-center text-center">
             <p className="text-muted text-sm">
-              Non è stato possibile caricare i prodotti.
+              Nessuna collezione disponibile al momento.
             </p>
           </div>
         )}
+        {!loading &&
+          !error &&
+          selectedCollection &&
+          (selectedCollection.products?.length ?? 0) === 0 && (
+            <div className="col-span-full flex h-40 items-center justify-center text-center">
+              <p className="text-muted text-sm">
+                Questa collezione non ha ancora articoli disponibili.
+              </p>
+            </div>
+          )}
         {!loading &&
           !error &&
           selectedCollection?.products.map((product, index) => {

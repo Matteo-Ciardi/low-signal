@@ -9,9 +9,14 @@ const tagClasses = {
 }
 
 export default function ProductImageCarousel({ images = [], tag, name }) {
-  const [currentIndex, setCurrentIndex] = useState(0)
+  const [storedIndex, setCurrentIndex] = useState(0)
 
   if (images.length === 0) return null
+
+  // Il set di immagini può cambiare mentre il componente resta montato
+  // (es. refetch): l'indice viene limitato prima di leggere l'array, così non
+  // si finisce su un frame vuoto.
+  const index = Math.min(storedIndex, images.length - 1)
 
   const goTo = (index) => {
     if (index < 0) setCurrentIndex(images.length - 1)
@@ -31,20 +36,20 @@ export default function ProductImageCarousel({ images = [], tag, name }) {
         </span>
 
         <img
-          src={images[currentIndex]?.imageUrl}
+          src={images[index]?.imageUrl}
           alt={name}
           className="h-full w-full object-contain"
         />
 
         {/* Contatore mobile */}
         <span className="text-mono text-muted absolute right-4 bottom-4 text-xs lg:hidden">
-          {String(currentIndex + 1).padStart(2, '0')} /{' '}
+          {String(index + 1).padStart(2, '0')} /{' '}
           {String(images.length).padStart(2, '0')}
         </span>
 
         {/* Contatore desktop */}
         <span className="text-mono text-primary bg-background/80 absolute bottom-4 left-4 hidden px-2 py-1 text-sm lg:block">
-          {String(currentIndex + 1).padStart(2, '0')} /{' '}
+          {String(index + 1).padStart(2, '0')} /{' '}
           {String(images.length).padStart(2, '0')}
         </span>
 
@@ -52,7 +57,7 @@ export default function ProductImageCarousel({ images = [], tag, name }) {
         <div className="absolute right-4 bottom-4 hidden gap-2 lg:flex">
           <button
             type="button"
-            onClick={() => goTo(currentIndex - 1)}
+            onClick={() => goTo(index - 1)}
             className="border-primary bg-background/80 text-foreground hover:bg-background flex h-9 w-9 items-center justify-center border transition-colors"
             aria-label="Previous image"
           >
@@ -60,7 +65,7 @@ export default function ProductImageCarousel({ images = [], tag, name }) {
           </button>
           <button
             type="button"
-            onClick={() => goTo(currentIndex + 1)}
+            onClick={() => goTo(index + 1)}
             className="border-primary bg-background/80 text-foreground hover:bg-background flex h-9 w-9 items-center justify-center border transition-colors"
             aria-label="Next image"
           >
@@ -73,7 +78,7 @@ export default function ProductImageCarousel({ images = [], tag, name }) {
       <div className="mt-2 flex items-center justify-between px-1 lg:hidden">
         <button
           type="button"
-          onClick={() => goTo(currentIndex - 1)}
+          onClick={() => goTo(index - 1)}
           className="text-muted hover:text-foreground p-2 transition-colors"
           aria-label="Previous image"
         >
@@ -87,7 +92,7 @@ export default function ProductImageCarousel({ images = [], tag, name }) {
               type="button"
               onClick={() => setCurrentIndex(i)}
               className={`aspect-square w-16 overflow-hidden border-2 transition-all ${
-                i === currentIndex
+                i === index
                   ? 'border-foreground'
                   : 'border-transparent opacity-50 hover:opacity-75'
               }`}
@@ -103,7 +108,7 @@ export default function ProductImageCarousel({ images = [], tag, name }) {
 
         <button
           type="button"
-          onClick={() => goTo(currentIndex + 1)}
+          onClick={() => goTo(index + 1)}
           className="text-muted hover:text-foreground p-2 transition-colors"
           aria-label="Next image"
         >
@@ -119,7 +124,7 @@ export default function ProductImageCarousel({ images = [], tag, name }) {
             type="button"
             onClick={() => setCurrentIndex(i)}
             className={`aspect-[4/3] overflow-hidden transition-all ${
-              i === currentIndex
+              i === index
                 ? 'border-primary border-b-2 opacity-100'
                 : 'border-b-2 border-transparent opacity-50 hover:opacity-75'
             }`}
