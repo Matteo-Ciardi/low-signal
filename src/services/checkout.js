@@ -1,4 +1,7 @@
 import api from './api'
+import { expectObject, getApiErrorMessage, userError } from './errors'
+
+export { getApiErrorMessage }
 
 /**
  * Paesi supportati dallo step di spedizione.
@@ -54,25 +57,23 @@ export function buildStripeBillingDetails({ contact, shipping }) {
 }
 
 /**
- * Legge il messaggio d'errore prodotto dal backend
- * (GlobalExceptionHandler risponde sempre con { "error": "..." }).
+ * `getApiErrorMessage` (usato qui sotto in subscribeNewsletter e nei
+ * componenti checkout) vive in services/errors.js: unica implementazione
+ * per tutto il progetto, esportata anche da questo modulo per comodita'.
  */
-export function getApiErrorMessage(error, fallback = 'Si è verificato un errore.') {
-  return (
-    error?.response?.data?.error ||
-    error?.response?.data?.message ||
-    error?.message ||
-    fallback
-  )
-}
 
-/** Formatta un importo in EUR come "€ 296,00". */
+/**
+ * Formatta un importo in EUR come "€ 296,00".
+ * Unica formattazione per carrello, riepilogo e bottone di pagamento:
+ * prima il carrello usava `toFixed(2)` ("€ 1540.00") e il checkout
+ * l'italiano con zero decimali ("€ 1540"), mostrando totali diversi.
+ */
 export function formatEur(amount) {
   const value = Number(amount) || 0
   return new Intl.NumberFormat('it-IT', {
     style: 'currency',
     currency: 'EUR',
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value)
 }
@@ -91,17 +92,19 @@ export async function buildOrderItems(cartItems) {
     const product = bySlug.get(item.slug)
 
     if (!product) {
-      throw new Error(`Prodotto non più disponibile: ${item.name}`)
+      // userError: il testo va mostrato così com'è (senza, il checkout lo
+      // avrebbe rimpiazzato con "Impossibile contattare il server").
+      throw userError(`Prodotto non più disponibile: ${item.name}`)
     }
 
     const variant = (product.variants || []).find((v) => v.size === item.size)
 
     if (!variant) {
-      throw new Error(`Taglia ${item.size} non disponibile per ${item.name}`)
+      throw userError(`Taglia ${item.size} non disponibile per ${item.name}`)
     }
 
     if ((variant.stockQuantity ?? 0) < item.quantity) {
-      throw new Error(
+      throw userError(
         `Stock insufficiente per ${item.name} (taglia ${item.size}): disponibili ${variant.stockQuantity ?? 0} pezzi.`
       )
     }
@@ -116,22 +119,63 @@ export async function buildOrderItems(cartItems) {
 
 export async function fetchProduct(slug) {
   const { data } = await api.get(`/products/${encodeURIComponent(slug)}`)
-  return data
+  return expectObject(data, 'Prodotto non valido dal server.')
 }
 
 export async function createOrder(payload) {
   const { data } = await api.post('/orders', payload)
-  return data
+  return expectObject(data, 'Ordine non confermato dal server. Riprova.')
 }
 
 export async function createPaymentIntent(orderId) {
   const { data } = await api.post('/payments/intent', { orderId })
-  return data
+  return expectObject(data, 'Pagamento non preparato dal server. Riprova.')
 }
 
 export async function getPaymentStatus(orderId) {
   const { data } = await api.get(`/payments/status/${orderId}`)
-  return data
+  return expectObject(data, 'Stato del pagamento non disponibile. Riprova.')
+}
+
+/**
+ * Contesto dell'ordine creato durante lo step PAYMENT.
+ *
+ * Motivo: `step` e i dati di spedizione sono persistiti, mentre prima
+ * l'ordine e il clientSecret vivevano solo nello stato del componente: un
+ * refresh (o un retry) creava un SECONDO ordine + PaymentIntent. Salvandolo
+ * in sessionStorage e verificando la firma (indirizzo + articoli), il
+ * refresh riusa lo stesso ordine invece di duplicarlo.
+ */
+const ORDER_CTX_KEY = 'low-signal-order-ctx'
+
+export function readStoredOrderCtx(signature) {
+  try {
+    const raw = window.sessionStorage.getItem(ORDER_CTX_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return null
+    if (parsed.signature !== signature) return null
+    if (!parsed.orderId) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function storeOrderCtx(ctx) {
+  try {
+    window.sessionStorage.setItem(ORDER_CTX_KEY, JSON.stringify(ctx))
+  } catch {
+    // Storage non disponibile: si ricade nel comportamento precedente
+  }
+}
+
+export function clearStoredOrderCtx() {
+  try {
+    window.sessionStorage.removeItem(ORDER_CTX_KEY)
+  } catch {
+    // ignore
+  }
 }
 
 /** Iscrizione alla newsletter: best effort, non deve bloccare il checkout. */

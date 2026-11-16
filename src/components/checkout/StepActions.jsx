@@ -11,6 +11,7 @@ export default function StepActions({
   onClick,
   disabled = false,
   loading = false,
+  backDisabled = false,
   type = 'submit',
 }) {
   return (
@@ -29,7 +30,8 @@ export default function StepActions({
         <button
           type="button"
           onClick={onBack}
-          className="font-mono text-[10px] tracking-[1.5px] text-muted-foreground transition-colors hover:text-foreground"
+          disabled={backDisabled}
+          className="font-mono text-[10px] tracking-[1.5px] text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-muted-foreground"
         >
           {backLabel}
         </button>

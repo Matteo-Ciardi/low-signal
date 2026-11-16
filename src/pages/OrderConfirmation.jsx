@@ -4,7 +4,12 @@ import { ArrowRight, Check } from 'lucide-react'
 
 import { useAuth } from '@/context/AuthContext'
 import { useCart } from '@/context/CartContext'
-import { getApiErrorMessage, getPaymentStatus } from '@/services/checkout'
+import useCheckout from '@/hooks/useCheckout'
+import {
+  clearStoredOrderCtx,
+  getApiErrorMessage,
+  getPaymentStatus,
+} from '@/services/checkout'
 
 const MAX_POLL_ATTEMPTS = 8
 const POLL_INTERVAL = 1500
@@ -20,10 +25,13 @@ export default function OrderConfirmation() {
 
   const { user } = useAuth()
   const { clearCart } = useCart()
+  const { reset: resetCheckout } = useCheckout()
 
   const [status, setStatus] = useState(null) // 'paid' | 'pending' | 'failed'
   const [orderNumber, setOrderNumber] = useState(null)
   const [error, setError] = useState(null)
+  // Incrementato dal bottone "ricontrolla": fa ripartire l'indagine.
+  const [runId, setRunId] = useState(0)
   const clearedRef = useRef(false)
 
   useEffect(() => {
@@ -45,7 +53,13 @@ export default function OrderConfirmation() {
           setStatus('paid')
           if (!clearedRef.current) {
             clearedRef.current = true
+            // Pagamento confermato: carrello e stato del checkout vanno
+            // azzerati, altrimenti il prossimo acquisto ripartirebbe dallo
+            // step di pagamento con l'ordine vecchio (rischio di doppio
+            // pagamento).
             clearCart()
+            resetCheckout()
+            clearStoredOrderCtx()
           }
           return
         }
@@ -78,7 +92,13 @@ export default function OrderConfirmation() {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [orderId, clearCart])
+  }, [orderId, clearCart, resetCheckout, runId])
+
+  const recheck = () => {
+    setStatus(null)
+    setError(null)
+    setRunId((value) => value + 1)
+  }
 
   if (!orderId) {
     return (
@@ -94,8 +114,14 @@ export default function OrderConfirmation() {
   if (error) {
     return (
       <Shell>
-        <p className="max-w-md font-mono text-[11px] leading-relaxed text-red-500">{error}</p>
-        <Buttons />
+        <p className="max-w-md font-mono text-[11px] leading-relaxed text-red-500" role="alert">
+          {error}
+        </p>
+        <p className="text-muted-foreground mt-4 max-w-md font-body text-sm">
+          Il pagamento potrebbe essere già stato effettuato: verifica lo stato
+          prima di riprovare, per non pagare due volte.
+        </p>
+        <Buttons onRecheck={recheck} />
       </Shell>
     )
   }
@@ -146,10 +172,10 @@ export default function OrderConfirmation() {
           ALMOST <span className="text-primary">THERE.</span>
         </h1>
         <p className="mt-6 max-w-md font-body text-sm text-muted-foreground">
-          Stiamo ancora verificando il pagamento con la banca. Ricarica tra qualche istante o
-          controlla lo storico ordini dal tuo profilo.
+          Stiamo ancora verificando il pagamento con la banca. Usa il pulsante
+          qui sotto per ricontrollare: non serve pagare di nuovo.
         </p>
-        <Buttons />
+        <Buttons onRecheck={recheck} />
       </Shell>
     )
   }
@@ -175,7 +201,13 @@ export default function OrderConfirmation() {
           ORDER NUMBER
         </p>
         <p className="text-foreground mt-2 font-mono text-2xl font-bold">
-          {orderNumber || `#${orderId}`}
+          {orderNumber ? (
+            `#${String(orderNumber).replace(/^#/, '')}`
+          ) : (
+            // Nessun numero d'ordine dal backend: non si mostra l'UUID grezzo
+            // come se fosse il numero, ma un riferimento corto.
+            <span title={orderId}>#{String(orderId).slice(0, 8)}…</span>
+          )}
         </p>
       </div>
 
@@ -202,10 +234,19 @@ function Shell({ children }) {
   )
 }
 
-function Buttons() {
+function Buttons({ onRecheck }) {
   return (
     <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-      <Link to="/" className="btn-primary h-12">
+      {onRecheck ? (
+        <button type="button" onClick={onRecheck} className="btn-primary h-12 px-8">
+          RICONTROLLA STATO
+        </button>
+      ) : null}
+
+      <Link
+        to="/"
+        className={onRecheck ? 'btn-secondary h-12' : 'btn-primary h-12'}
+      >
         KEEP SHOPPING
         <ArrowRight size={14} strokeWidth={1.5} className="ml-3" aria-hidden="true" />
       </Link>

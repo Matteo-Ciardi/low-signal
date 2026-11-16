@@ -9,15 +9,16 @@ const STEPS = [
 /**
  * Indicatore a 3 step. Lo step corrente è il chip arancione, quelli già
  * completati mostrano il check e possono essere riaperti, i successivi restano
- * disabilitati.
+ * disabilitati. `locked` blocca i chip quando il pagamento è in preparazione
+ * o in conferma: cambiare passo in quel momento lascerebbe ordini orfani.
  */
-export default function CheckoutStepper({ step, maxStep, onStepChange }) {
+export default function CheckoutStepper({ step, maxStep, locked = false, onStepChange }) {
   return (
     <div className="flex items-center overflow-x-auto pb-1">
       {STEPS.map((item, index) => {
         const isCurrent = step === item.number
         const isDone = step > item.number
-        const canVisit = item.number <= maxStep
+        const canVisit = item.number <= maxStep && !locked
 
         return (
           <div key={item.code} className="flex shrink-0 items-center">

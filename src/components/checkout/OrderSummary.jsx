@@ -3,10 +3,18 @@ import { Check } from 'lucide-react'
 import { useCart } from '@/context/CartContext'
 import { formatEur } from '@/services/checkout'
 
-/** Pannello riassuntivo del carrello: righe prodotto, totali e garanzie. */
-export default function OrderSummary({ editable = true }) {
+/**
+ * Pannello riassuntivo del carrello: righe prodotto, totali e garanzie.
+ *
+ * `payableCents` è l'importo in centesimi calcolato dal backend sul
+ * PaymentIntent: quando è disponibile è lui a fare fede nel riquadro TOTAL e
+ * sul bottone di pagamento, così ciò che si vede coincide con ciò che viene
+ * addebitato (anche se il carrello contiene prezzi vecchi).
+ */
+export default function OrderSummary({ editable = true, payableCents = null }) {
   const { items, total, setQuantity } = useCart()
   const subtotal = total
+  const payableAmount = payableCents != null ? payableCents / 100 : null
 
   return (
     <div className="px-6 pt-10 pb-12 sm:px-8">
@@ -52,7 +60,17 @@ export default function OrderSummary({ editable = true }) {
                   type="button"
                   aria-label={`Aumenta quantità di ${item.name}`}
                   onClick={() => setQuantity(item.key, item.quantity + 1)}
-                  disabled={!editable}
+                  disabled={
+                    !editable ||
+                    (Number.isFinite(item.stockQuantity) &&
+                      item.quantity >= item.stockQuantity)
+                  }
+                  title={
+                    Number.isFinite(item.stockQuantity) &&
+                    item.quantity >= item.stockQuantity
+                      ? 'Quantità massima disponibile'
+                      : undefined
+                  }
                   className="text-muted-foreground hover:text-primary h-full w-[22px] text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   +
@@ -94,8 +112,15 @@ export default function OrderSummary({ editable = true }) {
             <p className="mt-1 font-mono text-[8px] tracking-[0.8px] uppercase text-muted-foreground">
               EUR INCL. TAX
             </p>
+            {payableAmount != null && payableAmount !== subtotal ? (
+              <p className="text-primary mt-1 font-mono text-[8px] tracking-[0.8px] uppercase">
+                Importo calcolato dal server
+              </p>
+            ) : null}
           </div>
-          <p className="text-foreground font-mono text-2xl font-bold">{formatEur(subtotal)}</p>
+          <p className="text-foreground font-mono text-2xl font-bold">
+            {formatEur(payableAmount ?? subtotal)}
+          </p>
         </div>
       </div>
 

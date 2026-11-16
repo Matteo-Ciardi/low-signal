@@ -101,7 +101,13 @@ export default function ShippingStep({ shipping, onContinue, onBack }) {
               autoComplete="address-level1"
               placeholder="NY"
               className={inputClass}
-              {...register('province', { required: 'Provincia obbligatoria' })}
+              {...register('province', {
+                // Obbligatoria per TUTTI i paesi: il backend la salva su
+                // Address.province con @NotBlank, quindi un valore vuoto fa
+                // fallire la creazione dell'ordine (e la risposta arriva come
+                // 401 "sessione scaduta", fuorviante per l'utente).
+                required: 'Provincia/stato obbligatoria',
+              })}
             />
           </Field>
         </div>

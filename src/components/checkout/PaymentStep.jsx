@@ -1,28 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js'
-import { loadStripe } from '@stripe/stripe-js/pure'
 import { Lock } from 'lucide-react'
 
+import { publishableKey, getStripePromise } from '@/services/stripe'
 import { formatEur } from '@/services/checkout'
 import StepActions from './StepActions'
-
-const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
-
-/** Usato dalla pagina di checkout per non creare ordini se Stripe non è configurato. */
-export const stripeConfigured = Boolean(publishableKey)
-
-let stripePromise = null
-
-/**
- * Stripe.js viene caricato solo quando si arriva davvero al pagamento:
- * il path "pure" evita che il bundle lo scarichi a ogni pagina.
- */
-function getStripe() {
-  if (!stripePromise && publishableKey) {
-    stripePromise = loadStripe(publishableKey)
-  }
-  return stripePromise
-}
 
 /**
  * Tema scuro/arancione per il Payment Element: riproduce i colori e i font
@@ -99,48 +81,55 @@ const appearance = {
 }
 
 /** Card grafica decorativa ripresa dal frame "Desktop | Checkout 3". */
-function CardPreview({ holder }) {
-  return (
-    <div className="bg-black-600 relative h-[205px] w-full max-w-[320px] overflow-hidden border border-border p-6">
-      <div className="from-primary/30 pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent to-primary/10" />
+// function CardPreview({ holder }) {
+//   return (
+//     <div className="bg-black-600 relative h-[205px] w-full max-w-[320px] overflow-hidden border border-border p-6">
+//       <div className="from-primary/30 pointer-events-none absolute inset-0 bg-gradient-to-br via-transparent to-primary/10" />
 
-      <div className="relative flex items-start justify-between">
-        <span className="font-display text-xs tracking-[1.8px] text-foreground">VOID SUPPLY</span>
-        <span className="flex items-center">
-          <span className="bg-primary h-6 w-6 rounded-full opacity-80" />
-          <span className="bg-primary/60 -ml-3 h-6 w-6 rounded-full" />
-        </span>
-      </div>
+//       <div className="relative flex items-start justify-between">
+//         <span className="font-display text-xs tracking-[1.8px] text-foreground">VOID SUPPLY</span>
+//         <span className="flex items-center">
+//           <span className="bg-primary h-6 w-6 rounded-full opacity-80" />
+//           <span className="bg-primary/60 -ml-3 h-6 w-6 rounded-full" />
+//         </span>
+//       </div>
 
-      <p className="text-foreground relative mt-14 font-mono text-base font-bold tracking-[3.2px]">
-        1111 1111 1111 1111
-      </p>
+//       <p className="text-foreground relative mt-14 font-mono text-base font-bold tracking-[3.2px]">
+//         1111 1111 1111 1111
+//       </p>
 
-      <div className="relative mt-5 flex items-end justify-between">
-        <div>
-          <p className="font-mono text-[8px] tracking-[1.2px] uppercase text-muted-foreground">
-            CARDHOLDER
-          </p>
-          <p className="text-foreground mt-1 font-body text-xs font-bold tracking-[0.6px] uppercase">
-            {holder || '—'}
-          </p>
-        </div>
-        <div>
-          <p className="font-mono text-[8px] tracking-[1.2px] uppercase text-muted-foreground">
-            EXPIRES
-          </p>
-          <p className="text-foreground mt-1 font-mono text-xs font-bold">11/11</p>
-        </div>
-      </div>
-    </div>
-  )
-}
+//       <div className="relative mt-5 flex items-end justify-between">
+//         <div>
+//           <p className="font-mono text-[8px] tracking-[1.2px] uppercase text-muted-foreground">
+//             CARDHOLDER
+//           </p>
+//           <p className="text-foreground mt-1 font-body text-xs font-bold tracking-[0.6px] uppercase">
+//             {holder || '—'}
+//           </p>
+//         </div>
+//         <div>
+//           <p className="font-mono text-[8px] tracking-[1.2px] uppercase text-muted-foreground">
+//             EXPIRES
+//           </p>
+//           <p className="text-foreground mt-1 font-mono text-xs font-bold">11/11</p>
+//         </div>
+//       </div>
+//     </div>
+//   )
+// }
 
-function PaymentForm({ orderId, total, holder, billingDetails, onBack, onPaid }) {
+function PaymentForm({ orderId, amountCents, fallbackTotal, holder, billingDetails, onBack, onPaid, onPayingChange }) {
   const stripe = useStripe()
   const elements = useElements()
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState(null)
+
+  // Comunica alla pagina checkout che la conferma è in corso: stepper e
+  // BACK vanno bloccati finché stripe.confirmPayment è in volo.
+  useEffect(() => {
+    onPayingChange?.(submitting)
+    return () => onPayingChange?.(false)
+  }, [submitting, onPayingChange])
 
   // Nota: l'intent creato dal backend dichiara esplicitamente
   // payment_method_types = ["card"], quindi il Payment Element offre solo la
@@ -193,15 +182,19 @@ function PaymentForm({ orderId, total, holder, billingDetails, onBack, onPaid })
     }
   }
 
+  // L'importo addebitato è quello dell'intent creato dal backend: il totale
+  // del carrello è solo un ripiego (prezzi memorizzati a momenti precedenti).
+  const payableLabel = formatEur(amountCents != null ? amountCents / 100 : fallbackTotal)
+
   return (
     <form onSubmit={handlePay} noValidate>
       <h2 className="font-display text-2xl leading-none tracking-tight uppercase text-foreground">
         PAYMENT
       </h2>
 
-      <div className="mt-8 max-w-[512px]">
+      {/* <div className="mt-8 max-w-[512px]">
         <CardPreview holder={holder} />
-      </div>
+      </div> */}
 
       <div className="mt-8 max-w-[512px]">
         <PaymentElement
@@ -222,7 +215,7 @@ function PaymentForm({ orderId, total, holder, billingDetails, onBack, onPaid })
       </div>
 
       {errorMessage ? (
-        <p className="mt-4 max-w-[512px] font-mono text-[11px] leading-relaxed text-red-500">
+        <p className="mt-4 max-w-[512px] font-mono text-[11px] leading-relaxed text-red-500" role="alert">
           {errorMessage}
         </p>
       ) : null}
@@ -234,8 +227,9 @@ function PaymentForm({ orderId, total, holder, billingDetails, onBack, onPaid })
 
       <StepActions
         type="submit"
-        label={`PLACE ORDER · ${formatEur(total)}`}
+        label={`PLACE ORDER · ${payableLabel}`}
         loading={submitting || !stripe}
+        backDisabled={submitting}
         onBack={onBack}
       />
     </form>
@@ -254,9 +248,47 @@ export default function PaymentStep({
   holder,
   billingDetails,
   total,
+  onPayingChange,
   onBack,
   onPaid,
 }) {
+  const [stripe, setStripe] = useState(null)
+  const [stripeError, setStripeError] = useState(null)
+  const [stripeAttempt, setStripeAttempt] = useState(0)
+
+  // Nessun setState sincrono dentro l'effetto: il reset avviene in
+  // `retryStripe` (handler utente), l'effetto si occupa solo del esito
+  // asincrono del caricamento.
+  useEffect(() => {
+    let cancelled = false
+
+    const promise = getStripePromise()
+    if (!promise) return undefined
+
+    promise.then(
+      (instance) => {
+        if (!cancelled) setStripe(instance)
+      },
+      (error) => {
+        if (cancelled) return
+        console.error('Caricamento di Stripe.js non riuscito:', error)
+        setStripeError(
+          'Impossibile caricare il modulo di pagamento. Controlla la connessione di rete o disattiva eventuali blocchi e riprova.'
+        )
+      }
+    )
+
+    return () => {
+      cancelled = true
+    }
+  }, [stripeAttempt])
+
+  const retryStripe = () => {
+    setStripe(null)
+    setStripeError(null)
+    setStripeAttempt((attempt) => attempt + 1)
+  }
+
   if (!publishableKey) {
     return (
       <div className="max-w-[512px]">
@@ -264,8 +296,7 @@ export default function PaymentStep({
           PAYMENT
         </h2>
         <p className="border-border mt-8 border p-4 font-mono text-[11px] leading-relaxed text-muted-foreground">
-          Configurazione mancante: imposta VITE_STRIPE_PUBLISHABLE_KEY (chiave pk_test_) nel file
-          .env per abilitare i pagamenti.
+          I pagamenti non sono al momento disponibili. Riprova più tardi.
         </p>
         <div className="mt-10">
           <button
@@ -280,7 +311,54 @@ export default function PaymentStep({
     )
   }
 
-  if (preparing) {
+  // Errore nella preparazione dell'ordine: RETRY riprova (e non ricrea
+  // l'ordine se era già stato creato).
+  if (prepareError) {
+    return (
+      <div className="max-w-[512px]">
+        <h2 className="font-display text-2xl leading-none tracking-tight uppercase text-foreground">
+          PAYMENT
+        </h2>
+        <p className="mt-8 font-mono text-[11px] leading-relaxed text-red-500" role="alert">
+          {prepareError}
+        </p>
+        <StepActions
+          type="button"
+          label="RETRY"
+          onClick={onRetry}
+          loading={preparing}
+          backDisabled={preparing}
+          onBack={onBack}
+        />
+      </div>
+    )
+  }
+
+  // Stripe.js bloccato o offline: messaggio esplicito + retry, invece del
+  // bottone "LOADING…" disabilitato per sempre.
+  if (stripeError) {
+    return (
+      <div className="max-w-[512px]">
+        <h2 className="font-display text-2xl leading-none tracking-tight uppercase text-foreground">
+          PAYMENT
+        </h2>
+        <p className="mt-8 font-mono text-[11px] leading-relaxed text-red-500" role="alert">
+          {stripeError}
+        </p>
+        <StepActions
+          type="button"
+          label="RETRY"
+          onClick={retryStripe}
+          onBack={onBack}
+        />
+      </div>
+    )
+  }
+
+  // Preparazione in corso, ordine non pronto o Stripe.js ancora in caricamento.
+  // (Senza il terzo caso il primo render dello step mostrerebbe per un
+  // istante l'errore "Impossibile preparare il pagamento".)
+  if (preparing || !orderCtx?.clientSecret || !stripe) {
     return (
       <div className="max-w-[512px]">
         <h2 className="font-display text-2xl leading-none tracking-tight uppercase text-foreground">
@@ -294,27 +372,15 @@ export default function PaymentStep({
     )
   }
 
-  if (prepareError || !orderCtx?.clientSecret) {
-    return (
-      <div className="max-w-[512px]">
-        <h2 className="font-display text-2xl leading-none tracking-tight uppercase text-foreground">
-          PAYMENT
-        </h2>
-        <p className="mt-8 font-mono text-[11px] leading-relaxed text-red-500">
-          {prepareError || 'Impossibile preparare il pagamento.'}
-        </p>
-        <StepActions type="button" label="RETRY" onClick={onRetry} onBack={onBack} />
-      </div>
-    )
-  }
-
   return (
-    <Elements stripe={getStripe()} options={{ clientSecret: orderCtx.clientSecret, appearance }}>
+    <Elements stripe={stripe} options={{ clientSecret: orderCtx.clientSecret, appearance }}>
       <PaymentForm
         orderId={orderCtx.orderId}
-        total={total}
+        amountCents={orderCtx.amountCents}
+        fallbackTotal={total}
         holder={holder}
         billingDetails={billingDetails}
+        onPayingChange={onPayingChange}
         onBack={onBack}
         onPaid={onPaid}
       />
