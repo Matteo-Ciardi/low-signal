@@ -18,7 +18,7 @@ const api = axios.create({
   withCredentials: true,
   // Senza timeout una richiesta bloccata lascia l'utente su una schermata
   // "in caricamento" per sempre (vedi ProtectedRoute e i bottoni di login).
-  timeout: 15000,
+  timeout: 120000,
 })
 
 let accessToken = null
