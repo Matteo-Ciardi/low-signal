@@ -15,7 +15,6 @@ dist-ssr
 .env
 .env.development
 .env.production
-.env.example
 low_signal_sitemap_albero.md
 analisi.md
 
