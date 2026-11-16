@@ -38,9 +38,7 @@ function ConfigErrorScreen({ message }) {
         </h2>
         <p className="text-muted-foreground mt-4 font-mono text-[11px] leading-relaxed">
           L'applicazione non può partire con questa configurazione. Controlla le
-          variabili d'ambiente nel file <code className="text-foreground">.env</code>{' '}
-          (vedi <code className="text-foreground">.env.example</code> e la sezione
-          Environment del README).
+          variabili d'ambiente.
         </p>
         <p className="border-border text-foreground mt-4 border p-3 font-mono text-[10px] break-all">
           {message}
