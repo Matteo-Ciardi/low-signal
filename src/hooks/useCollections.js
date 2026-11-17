@@ -17,7 +17,7 @@ export function useCollections() {
 
     ;(async () => {
       try {
-        const response = await api.get('/collections')
+        const response = await api.get('/api/collections')
         if (cancelled) return
         setCollections(expectArray(response.data))
         setError(null)
