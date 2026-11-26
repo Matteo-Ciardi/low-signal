@@ -25,12 +25,16 @@ export default function ContactStep({ contact, onContinue, onBack }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
-      <h2 className="font-display text-2xl leading-none tracking-tight uppercase text-foreground">
+      <h2 className="font-display text-foreground text-2xl leading-none tracking-tight uppercase">
         CONTACT
       </h2>
 
       <div className="mt-8 flex max-w-[512px] flex-col gap-5">
-        <Field label="Email address" htmlFor="contact-email" error={errors.email?.message}>
+        <Field
+          label="Email address"
+          htmlFor="contact-email"
+          error={errors.email?.message}
+        >
           <input
             id="contact-email"
             type="email"
@@ -47,18 +51,24 @@ export default function ContactStep({ contact, onContinue, onBack }) {
           />
         </Field>
 
-        <Field label="Phone number" htmlFor="contact-phone" error={errors.phone?.message}>
+        <Field
+          label="Phone number"
+          htmlFor="contact-phone"
+          error={errors.phone?.message}
+        >
           <input
             id="contact-phone"
             type="tel"
             autoComplete="tel"
             placeholder="+39 000 000 0000"
             className={inputClass}
-            {...register('phone', { required: 'Numero di telefono obbligatorio' })}
+            {...register('phone', {
+              required: 'Numero di telefono obbligatorio',
+            })}
           />
         </Field>
 
-        <label className="flex cursor-pointer items-center gap-3 pt-2">
+        {/* <label className="flex cursor-pointer items-center gap-3 pt-2">
           <span className="relative block h-4 w-4 shrink-0">
             <input
               type="checkbox"
@@ -75,7 +85,7 @@ export default function ContactStep({ contact, onContinue, onBack }) {
           <span className="font-body text-xs font-medium text-muted-foreground">
             Receive drop alerts and early access via email
           </span>
-        </label>
+        </label> */}
       </div>
 
       <StepActions
