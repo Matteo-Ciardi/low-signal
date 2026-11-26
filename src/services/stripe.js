@@ -17,7 +17,9 @@ let stripePromise = null
  */
 export function getStripePromise() {
   if (!stripePromise && publishableKey) {
-    stripePromise = loadStripe(publishableKey)
+    stripePromise = loadStripe(publishableKey, {
+      developerTools: { assistant: { enabled: import.meta.env.DEV } },
+    })
     stripePromise.catch(() => {
       stripePromise = null
     })
