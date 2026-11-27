@@ -55,8 +55,13 @@ export default function Footer() {
         {/* INFORMATIVA */}
         <section className="mobile-menu-border container-editorial mb-10 pt-4">
           <span className="text-mono">
-            SITO A SCOPO DIDATTICO. OGNI PRODOTTO E' FRUTTO DI FANTASIA E NIENTE
-            DI CIO' CHE E' MOSTRATO E' IN VENDITA.
+            AVVERTENZA LEGALE — SITO REALIZZATO A SOLO SCOPO DIDATTICO E DI
+            PORTFOLIO. LOW SIGNAL E' UN MARCHIO FITTIZIO: BRAND, CATALOGO,
+            PRODOTTI, PREZZI E IMMAGINI SONO PURAMENTE INVENTATI E NON
+            RAPPRESENTANO ALCUNA ATTIVITA' COMMERCIALE REALE. NESSUN ARTICOLO E'
+            IN VENDITA, NESSUN ORDINE SARÀ EVASO E I PAGAMENTI, SIMULATI IN
+            AMBIENTE DI TEST, NON COMPORTONO ALCUN ADDEBITO O TRASFERIMENTO DI
+            FONDI.
           </span>
         </section>
       </div>
